@@ -56,8 +56,6 @@ function MMJ.balance_percent(card, percent)
 	}
 end
 
--- post_trigger fires for any Joker that returns anything, including answers to
--- engine queries. Only a real activation should pay out.
 local QUERY_CONTEXTS = {
 	"mod_probability",
 	"fix_probability",
@@ -143,7 +141,6 @@ function MMJ.jr_debuffed_count()
 	return n
 end
 
--- Steamodded can only add to Mult, and adding -mult leaves residue under big numbers.
 function MMJ.zero_mult()
 	local zero = MMJ.big(0)
 	_G.mult = zero
@@ -173,18 +170,15 @@ local NO_SCALE = {
 	face_nominal = true,
 	suit_nominal_original = true,
 	selected_d6_face = true,
-	-- Doubling a denominator halves the chance.
 	chance = true,
 	extra_odds = true,
 	denominator = true,
-	-- Running tallies, caps and applied ledgers: Toad did not earn these.
 	granted = true,
 	percent = true,
 	extra_value = true,
 	debuff_sources = true,
 }
 
--- Vanilla Jokers whose odds denominator is a bare `ability.extra`.
 local SCALAR_ODDS = {
 	j_8_ball = true,
 	j_business = true,
@@ -204,8 +198,6 @@ local BOUND_WORDS = {
 	floor = true,
 }
 
--- Caps and floors, however a mod spells them: max, max_slots, retrigger_max,
--- h_size_limit, interest_cap, maxvalue. `minus` fields are decrements, not floors.
 local function is_bound(k)
 	for seg in k:lower():gmatch("[^_]+") do
 		if BOUND_WORDS[seg] or seg:sub(1, 3) == "max"
@@ -239,7 +231,6 @@ local function scale_tbl(t, factor, depth)
 	for k, v in pairs(t) do
 		if not frozen(k) then
 			if type(v) == "number" then
-				-- X1 is neutral, and below it is a penalty Toad must not soften.
 				if not (is_x(k) and v <= 1) then
 					t[k] = v * factor
 				end
@@ -291,7 +282,6 @@ assert(SMODS.load_file("src/lumas.lua"))()
 assert(SMODS.load_file("src/decks.lua"))()
 assert(SMODS.load_file("src/ui.lua"))()
 
--- The N64 Deck and Sleeve are left locked; src/decks.lua unlocks them.
 local LOCKED = { b_mmj_n64deck = true, sleeve_mmj_n64sleeve = true }
 for key, center in pairs(SMODS.Centers) do
 	if center.mod == mmj and not LOCKED[key] then

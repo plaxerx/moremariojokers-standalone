@@ -65,9 +65,6 @@ function MMJ.on_n64_deck()
 	return false
 end
 
--- The N64 Deck and Sleeve unlock the first time The Soul rolls a Mario Joker. The deck is kept
--- by the game's unlock record; the sleeve is not (it only restores j_/b_/v_ keys), so it is
--- kept as a profile flag.
 local function n64_flags()
 	local prof = G.PROFILES and G.SETTINGS and G.PROFILES[G.SETTINGS.profile]
 	if not prof then
@@ -82,7 +79,6 @@ function create_card(_type, area, legendary, _rarity, skip_materialize, soulable
 	local card = ref(_type, area, legendary, _rarity, skip_materialize, soulable, forced_key, key_append, ...)
 	local key = card and card.config and card.config.center and card.config.center.key
 	if key_append == "sou" and type(key) == "string" and key:find("^j_mmj_") then
-		-- Seeded runs and challenges don't unlock anything, unless Steamodded's option allows it.
 		if SMODS.config.seeded_unlocks or not (G.GAME.seeded or G.GAME.challenge) then
 			n64_flags().n64 = true
 			for _, k in ipairs({ DECK_KEY, "sleeve_mmj_n64sleeve" }) do
@@ -131,15 +127,12 @@ if next(SMODS.find_mod("CardSleeves")) then
 		apply = function(self, sleeve)
 			CardSleeves.Sleeve.apply(self)
 			grant_random_mario_joker("n64sleeve")
-
 			if MMJ.on_n64_deck() then
 				G.GAME.starting_params.joker_slots = G.GAME.starting_params.joker_slots + COMBO_JOKER_SLOTS
 				G.GAME.seeded = true
 			end
 		end,
 	})
-
-	-- Switching profiles: the sleeve takes the new profile's state.
 	local ref = Game.load_profile
 	function Game:load_profile(...)
 		local ret = ref(self, ...)

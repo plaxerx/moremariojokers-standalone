@@ -121,9 +121,6 @@ SMODS.Joker({
 	},
 })
 
--- Wario pays per Joker trigger, so it must not see the ones that fire outside a
--- blind: Peach and Bowser on Blind select, Rosalina, Toad and Bowser Jr. at end
--- of round, and anything a shop action sets off.
 local function in_round()
 	return G.STATE == G.STATES.SELECTING_HAND
 		or G.STATE == G.STATES.HAND_PLAYED
@@ -166,7 +163,6 @@ SMODS.Joker({
 		code = { "Auto Watto" },
 	},
 })
-
 	SMODS.Joker {
 		name = "mmj-Peach",
 		key = "peach",
@@ -292,7 +288,7 @@ SMODS.Joker({
 						G.E_MANAGER:add_event(Event({
 						trigger = "after",
 						delay = 0.75,
-						func = function() --"borrowed" from Wheel Of Fortune
+						func = function()
 							local found_index = 1
 							if _card.edition then 	
 								for i, v in ipairs(G.P_CENTER_POOLS.Edition) do
@@ -332,7 +328,7 @@ SMODS.Joker({
 					G.E_MANAGER:add_event(Event({
 						trigger = "after",
 						delay = 0.75,
-						func = function() --"borrowed" from Wheel Of Fortune
+						func = function()
 							attention_text({
 								text = localize("k_nope_ex"),
 								scale = 1.3,
@@ -431,7 +427,6 @@ SMODS.Joker({
 			}
 		},
 	}
-	-- Saves from before the ledger moved into `immutable` still carry extra.handsize.
 	local function dk_ledger(card)
 		local imm = card.ability.immutable
 		if not imm then
@@ -528,7 +523,6 @@ SMODS.Joker({
 			code = { "SMG9000" },
 		},
 	}
-
 
 SMODS.Joker({
 	name = "mmj-Rosalina",
@@ -712,7 +706,6 @@ SMODS.Joker({
 
 local XMULT_FLOOR = 1e-9
 
--- Saves from before the ledger moved into `immutable` still carry extra.jkr_slots.
 local function jr_ledger(card)
 	local imm = card.ability.immutable
 	if not imm then
@@ -820,9 +813,6 @@ SMODS.Joker({
 						end
 					end
 				end
-				-- Steamodded applies Xmult as mult + mult * (x - 1), which cancels to noise
-				-- once x is this small, so below the floor Mult is zeroed outright. A
-				-- non-positive xmult can only come from another mod rescaling it.
 				local x = MMJ.big(card.ability.extra.xmult)
 				if x <= MMJ.big(0) or x ^ debuffed < MMJ.big(XMULT_FLOOR) then
 					return {

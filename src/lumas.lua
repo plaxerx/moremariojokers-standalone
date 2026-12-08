@@ -276,8 +276,6 @@ local PINK_BOONS = {
 	},
 }
 
--- Draws without replacement, so all five land once every five uses instead of
--- five independent rolls clumping over the handful you see in a run.
 local function draw_pink_boon()
 	G.GAME.mmj_pink_bag = G.GAME.mmj_pink_bag or {}
 	local bag = G.GAME.mmj_pink_bag

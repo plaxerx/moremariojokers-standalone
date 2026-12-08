@@ -34,7 +34,6 @@ function buildAdditionsTab(mod)
 		add("your_collection_jokers", localize("b_jokers"), G.P_CENTER_POOLS.Joker)
 		add("your_collection_decks", localize("b_decks"), G.P_CENTER_POOLS.Back)
 		add("your_collection_vouchers", localize("b_vouchers"), G.P_CENTER_POOLS.Voucher)
-
 		for _, key in ipairs(SMODS.ConsumableType.visible_buffer) do
 			add(
 				"your_collection_" .. string.lower(key) .. "s",
@@ -95,7 +94,6 @@ function buildAdditionsTab(mod)
 			end,
 		}
 	end)
-
 	if not ok or not tab then
 		return base_tab
 	end

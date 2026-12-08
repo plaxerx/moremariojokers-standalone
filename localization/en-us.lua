@@ -2,7 +2,6 @@
 return {
     descriptions = {
         Joker = {
-
             j_mmj_bowser = {
                 name = "Bowser",
                 text = {
