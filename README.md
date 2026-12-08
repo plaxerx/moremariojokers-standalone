@@ -6,11 +6,11 @@ and additional concepts were materialized against existing card art such as Luma
 
 ## Do not install this alongside Cryptid-MoreMarioJokers!!
 
-Running with **Cryptid itself is fine.** but use the original version is preferred.
+Running alongside **Cryptid itself is fine**, but if you play with Cryptid, the original version is preferred.
 
 ## Requirements
 
-- Steamodded `>=1.0.0~BETA-1501a` (developed against `1.0.0~BETA-1814a`)
+- Steamodded `>=1.0.0~BETA-1814a`
 - Lovely
 
 **Optional** Talisman (big numbers), CardSleeves (the N64 sleeve), Incantation (stacking and mass-use on Lumas).
@@ -30,11 +30,11 @@ Running with **Cryptid itself is fine.** but use the original version is preferr
 | Rosalina | Creates a random Luma at the end of each round |
 | Lakitu | All Jokers add +1 to listed probabilities |
 | Bowser | Balances 0% of Chips and Mult. Destroys every Joker to its left on Blind select, giving +5% each up to 100% per destroyed Joker (Eternals included) |
-| Bowser Jr. | Debuffs every Joker to its right; each debuffed Joker gives X0.25 Mult and has a 1 in 20 chance per round to grant +1 Joker Slot |
+| Bowser Jr. | Debuffs every Joker to its right; each debuffed Joker gives X0.25 Mult and has a 1 in 20 chance per round to grant +1 Joker Slot, max +5 |
 | King Boo | On Joker trigger, 1 in 10 to bump its Edition, 1 in 100 to reset it to Base |
 | Shy Guy | Played numbered cards permanently gain X(n×0.1) Mult, n = Joker count |
 | Yoshi | All Jokers gain $3 of sell value when triggered |
-| Donkey Kong | +1 hand size per Joker |
+| Donkey Kong | +1 hand size per Joker, max +7 |
 | Toad | At end of round, permanently doubles every number on half your other Jokers |
 
 
@@ -70,9 +70,9 @@ Both are on the wiki and in `main`, and neither shipped in the zip.
 
 GPL-3.0.
 
-Everything built, the Jokers, the card art, the Luma
-sprites, the N64 deck and sleeve is the work of the original team, and the
-credit for it belongs to them:
+Everything this is built on (the Jokers, the card art, the Luma sprites, the
+N64 deck and sleeve) is the work of the original team, and the credit for it
+belongs to them:
 
 **More Mario Jokers** — [SMG9000, Denverplays2 and MarioFan597](https://github.com/smg9000/Cryptid-MoreMarioJokers),
 with per-card contributions from Auto Watto, GeorgeTheRat, Gud username,

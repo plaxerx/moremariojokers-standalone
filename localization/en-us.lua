@@ -20,7 +20,7 @@ return {
                     "Each gives {X:mult,C:white} X#1# {} Mult and has a",
                     "{C:green}#2# in #3#{} chance at end of round",
                     "to give this Joker {C:attention}+1{} Joker Slot",
-                    "{C:inactive}(Currently {C:attention}+#4#{C:inactive} Joker Slots)",
+                    "{C:inactive}(Currently {C:attention}+#4#{C:inactive} Joker Slots, max {C:attention}#5#{C:inactive})",
                 },
             },
             j_mmj_wario = {
@@ -64,7 +64,7 @@ return {
                 text = {
                     "All Jokers reduce the score required of a {C:attention}Blind{} ",
                     "by {C:attention}5%{} when entering a {C:attention}Blind{} ",
-					"{C:inactive}(multiplicitively){}",
+					"{C:inactive}(multiplicatively){}",
                 },
             },
 			j_mmj_rosalina = {
@@ -111,6 +111,7 @@ return {
                 text = {
                     "All Jokers give",
                     "{C:attention}#1#{} hand size",
+                    "{C:inactive}(max {C:attention}+#2#{C:inactive})",
                 }
             },
             j_mmj_toad = {
@@ -128,11 +129,22 @@ return {
                 text = {
                     "Start with a random {C:attention}Mario{} Joker",
                     "at start of run",
-                    
+
+                },
+                unlock = {
+                    "Get a {C:attention}Mario{} Joker",
+                    "from {C:spectral}The Soul{}",
                 },
             },
         },
         Sleeve = {
+            sleeve_mmj_n64sleeve_locked = {
+                name = "Locked",
+                text = {
+                    "Get a {C:attention}Mario{} Joker",
+                    "from {C:spectral}The Soul{}",
+                },
+            },
             sleeve_mmj_n64sleeve = {
                 name = "N64 Sleeve",
                 text = {
@@ -159,7 +171,7 @@ return {
                     "Multiplies your {C:money}money{} by the number of",
                     "times your least played {C:attention}poker hand{} was played",
                     "{C:inactive}(Max of {C:money}$#2#{C:inactive})",
-                    "{C:inactive}(Currently {C:attention}#1#{C:inactive})",
+                    "{C:inactive}(Currently {C:attention}#1#{C:inactive}, {X:money,C:white} X#3# {C:inactive})",
                 },
             },
             c_mmj_red_luma = {
@@ -228,10 +240,5 @@ return {
                 },
             },
         },
-    },
-    misc = {
-        dictionary = {
-            mmj_daisy_give = "Take This Consumable",
-        }
     },
 }

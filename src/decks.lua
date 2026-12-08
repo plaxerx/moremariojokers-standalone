@@ -16,11 +16,12 @@ local N64_JOKERS = {
 	"j_mmj_luigi",
 	"j_mmj_bowser",
 	"j_mmj_bowserjr",
+	"j_mmj_toad",
 }
 function MMJ.n64_pool()
 	local pool = {}
 	for _, key in ipairs(N64_JOKERS) do
-		if G.P_CENTERS[key] then
+		if G.P_CENTERS[key] and not next(SMODS.find_card(key, true)) then
 			pool[#pool + 1] = key
 		end
 	end
@@ -64,10 +65,41 @@ function MMJ.on_n64_deck()
 	return false
 end
 
+-- The N64 Deck and Sleeve unlock the first time The Soul rolls a Mario Joker. The deck is kept
+-- by the game's unlock record; the sleeve is not (it only restores j_/b_/v_ keys), so it is
+-- kept as a profile flag.
+local function n64_flags()
+	local prof = G.PROFILES and G.SETTINGS and G.PROFILES[G.SETTINGS.profile]
+	if not prof then
+		return {}
+	end
+	prof.mmj_unlocks = prof.mmj_unlocks or {}
+	return prof.mmj_unlocks
+end
+
+local ref = create_card
+function create_card(_type, area, legendary, _rarity, skip_materialize, soulable, forced_key, key_append, ...)
+	local card = ref(_type, area, legendary, _rarity, skip_materialize, soulable, forced_key, key_append, ...)
+	local key = card and card.config and card.config.center and card.config.center.key
+	if key_append == "sou" and type(key) == "string" and key:find("^j_mmj_") then
+		-- Seeded runs and challenges don't unlock anything, unless Steamodded's option allows it.
+		if SMODS.config.seeded_unlocks or not (G.GAME.seeded or G.GAME.challenge) then
+			n64_flags().n64 = true
+			for _, k in ipairs({ DECK_KEY, "sleeve_mmj_n64sleeve" }) do
+				if G.P_CENTERS[k] and G.P_CENTERS[k].unlocked == false then
+					unlock_card(G.P_CENTERS[k])
+				end
+			end
+		end
+	end
+	return card
+end
+
 SMODS.Back({
 	key = "n64deck",
 	atlas = "mariodecks",
 	pos = { x = 0, y = 0 },
+	unlocked = false,
 	config = {},
 	apply = function(self)
 		grant_random_mario_joker("n64deck")
@@ -80,9 +112,14 @@ if next(SMODS.find_mod("CardSleeves")) then
 		name = "N64 Sleeve",
 		atlas = "mariosleeves",
 		pos = { x = 0, y = 0 },
-		unlocked = true,
-		discovered = true,
+		unlocked = false,
 		config = {},
+		check_for_unlock = function(self)
+			return n64_flags().n64 == true
+		end,
+		locked_loc_vars = function(self)
+			return { key = "sleeve_mmj_n64sleeve_locked" }
+		end,
 
 		loc_vars = function(self)
 			if self.get_current_deck_key() == DECK_KEY then
@@ -101,6 +138,17 @@ if next(SMODS.find_mod("CardSleeves")) then
 			end
 		end,
 	})
+
+	-- Switching profiles: the sleeve takes the new profile's state.
+	local ref = Game.load_profile
+	function Game:load_profile(...)
+		local ret = ref(self, ...)
+		local sleeve = G.P_CENTERS.sleeve_mmj_n64sleeve
+		if sleeve then
+			sleeve.unlocked = sleeve:check_for_unlock() and true or false
+		end
+		return ret
+	end
 end
 
 for _, list in ipairs({

@@ -56,7 +56,37 @@ function MMJ.balance_percent(card, percent)
 	}
 end
 
+-- post_trigger fires for any Joker that returns anything, including answers to
+-- engine queries. Only a real activation should pay out.
+local QUERY_CONTEXTS = {
+	"mod_probability",
+	"fix_probability",
+	"check_enhancement",
+	"debuff_card",
+	"debuff_hand",
+	"modify_scoring_hand",
+}
+
+function MMJ.real_trigger(context)
+	local other = context.other_context
+	if not other then
+		return false
+	end
+	for _, key in ipairs(QUERY_CONTEXTS) do
+		if other[key] then
+			return false
+		end
+	end
+	return true
+end
+
 local JR_KEY = "j_mmj_bowserjr"
+local JR_SOURCE = "mmj_bowserjr"
+
+local function jr_marked(card)
+	local sources = card.ability and card.ability.debuff_sources
+	return (sources and sources[JR_SOURCE]) and true or false
+end
 
 function MMJ.jr_owner()
 	if not (G.jokers and G.jokers.cards) then
@@ -64,7 +94,7 @@ function MMJ.jr_owner()
 	end
 	for i, v in ipairs(G.jokers.cards) do
 		if v.config and v.config.center_key == JR_KEY and not v.mmj_jr_gone
-			and not (v.debuff and not v.mmj_jr_debuff) then
+			and not (v.debuff and not jr_marked(v)) then
 			return v, i
 		end
 	end
@@ -90,18 +120,15 @@ function MMJ.refresh_jr_debuffs()
 		return
 	end
 	local _, index = MMJ.jr_owner()
-	for i, v in ipairs(G.jokers.cards) do
-		v.mmj_jr_debuff = (index and i > index) or nil
-	end
 	MMJ.jr_refreshing = true
-	for _, v in ipairs(G.jokers.cards) do
-		SMODS.recalc_debuff(v)
+	for i, v in ipairs(G.jokers.cards) do
+		SMODS.debuff_card(v, (index and i > index) or nil, JR_SOURCE)
 	end
 	MMJ.jr_refreshing = false
 end
 
 function MMJ.jr_is_debuffed(card)
-	return (card.debuff and card.mmj_jr_debuff) and true or false
+	return (card.debuff and jr_marked(card)) and true or false
 end
 
 function MMJ.jr_debuffed_count()
@@ -114,6 +141,14 @@ function MMJ.jr_debuffed_count()
 		end
 	end
 	return n
+end
+
+-- Steamodded can only add to Mult, and adding -mult leaves residue under big numbers.
+function MMJ.zero_mult()
+	local zero = MMJ.big(0)
+	_G.mult = zero
+	SMODS.Scoring_Parameters.mult.current = zero
+	update_hand_text({ delay = 0 }, { mult = zero })
 end
 
 function MMJ.is_immutable(card)
@@ -138,16 +173,74 @@ local NO_SCALE = {
 	face_nominal = true,
 	suit_nominal_original = true,
 	selected_d6_face = true,
+	-- Doubling a denominator halves the chance.
+	chance = true,
+	extra_odds = true,
+	denominator = true,
+	-- Running tallies, caps and applied ledgers: Toad did not earn these.
+	granted = true,
+	percent = true,
+	extra_value = true,
+	debuff_sources = true,
 }
+
+-- Vanilla Jokers whose odds denominator is a bare `ability.extra`.
+local SCALAR_ODDS = {
+	j_8_ball = true,
+	j_business = true,
+	j_hallucination = true,
+	j_space = true,
+}
+
+local BOUND_WORDS = {
+	max = true,
+	min = true,
+	cap = true,
+	caps = true,
+	limit = true,
+	limits = true,
+	ceil = true,
+	ceiling = true,
+	floor = true,
+}
+
+-- Caps and floors, however a mod spells them: max, max_slots, retrigger_max,
+-- h_size_limit, interest_cap, maxvalue. `minus` fields are decrements, not floors.
+local function is_bound(k)
+	for seg in k:lower():gmatch("[^_]+") do
+		if BOUND_WORDS[seg] or seg:sub(1, 3) == "max"
+			or (seg:sub(1, 3) == "min" and seg:sub(1, 5) ~= "minus") then
+			return true
+		end
+	end
+	return false
+end
+
+local function frozen(k)
+	if NO_SCALE[k] then
+		return true
+	end
+	if type(k) ~= "string" then
+		return false
+	end
+	return is_bound(k) or k:sub(1, 4) == "odds" or k:sub(1, 6) == "perma_"
+		or k:sub(1, 5) == "eeng_" or k:sub(1, 4) == "mmj_"
+end
+
+local function is_x(k)
+	local s = tostring(k):lower():gsub("_", "")
+	return s:find("xmult", 1, true) ~= nil or s:find("xchips", 1, true) ~= nil
+end
 
 local function scale_tbl(t, factor, depth)
 	if depth > 4 then
 		return
 	end
 	for k, v in pairs(t) do
-		if not NO_SCALE[k] then
+		if not frozen(k) then
 			if type(v) == "number" then
-				if not ((k == "x_mult" or k == "Xmult" or k == "x_chips") and v == 1) then
+				-- X1 is neutral, and below it is a penalty Toad must not soften.
+				if not (is_x(k) and v <= 1) then
 					t[k] = v * factor
 				end
 			elseif type(v) == "table" then
@@ -165,7 +258,11 @@ function MMJ.multiply_card(card, factor)
 	if not card or not card.ability or MMJ.is_immutable(card) then
 		return
 	end
+	local odds = SCALAR_ODDS[card.config and card.config.center_key] and card.ability.extra
 	scale_tbl(card.ability, factor, 1)
+	if odds then
+		card.ability.extra = odds
+	end
 	if card.set_cost then
 		card:set_cost()
 	end
@@ -194,8 +291,10 @@ assert(SMODS.load_file("src/lumas.lua"))()
 assert(SMODS.load_file("src/decks.lua"))()
 assert(SMODS.load_file("src/ui.lua"))()
 
-for _, center in pairs(SMODS.Centers) do
-	if center.mod == mmj then
+-- The N64 Deck and Sleeve are left locked; src/decks.lua unlocks them.
+local LOCKED = { b_mmj_n64deck = true, sleeve_mmj_n64sleeve = true }
+for key, center in pairs(SMODS.Centers) do
+	if center.mod == mmj and not LOCKED[key] then
 		center.unlocked = true
 		center.discovered = true
 	end

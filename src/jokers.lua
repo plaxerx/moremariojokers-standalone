@@ -148,8 +148,7 @@ SMODS.Joker({
 			(
 				context.post_trigger
 				and in_round()
-				and not context.other_context.fixed_probability
-				and not context.other_context.mod_probability
+				and MMJ.real_trigger(context)
 			) or context.forcetrigger
 		then
 			local source = context.blueprint_card or card
@@ -270,7 +269,7 @@ SMODS.Joker({
 		order = 86,
 		blueprint_compat = true,
 		calculate = function(self, card, context)
-			if context.post_trigger then 
+			if context.post_trigger and MMJ.real_trigger(context) then
 				local _card = context.other_card
 				local chance1 
 				local chance2 
@@ -432,28 +431,48 @@ SMODS.Joker({
 			}
 		},
 	}
+	-- Saves from before the ledger moved into `immutable` still carry extra.handsize.
+	local function dk_ledger(card)
+		local imm = card.ability.immutable
+		if not imm then
+			local extra = card.ability.extra
+			imm = { applied = (extra.handsize or 0) * (extra.h_mod or 1) }
+			card.ability.immutable = imm
+			extra.handsize = nil
+		end
+		return imm
+	end
+
 	SMODS.Joker {
 		name = "mmj-DonkeyKong",
 		key = "donkeykong",
 		pos = { x = 2, y = 1 },
 		soul_pos = { x = 3, y = 1 },
-		config = { extra = { handsize = 0, h_mod = 1 } },
+		config = { extra = { h_mod = 1, max = 7 }, immutable = { applied = 0 } },
 		rarity = 4,
 		cost = 20,
 		order = 87,
 		blueprint_compat = false,
 		loc_vars = function(self, info_queue, center)
-			return { vars = { center.ability.extra.h_mod } }
+			return { vars = { center.ability.extra.h_mod, center.ability.extra.max or 7 } }
 		end,
 		remove_from_deck = function(self, card, from_debuff)
-			G.hand:change_size(-(card.ability.extra.handsize * card.ability.extra.h_mod))
+			local imm = dk_ledger(card)
+			if imm.applied ~= 0 and G.hand then
+				G.hand:change_size(-imm.applied)
+			end
+			imm.applied = 0
 		end,
 		update = function(self, card, dt)
-			if (card.area == G.jokers) and G.hand and (G.jokers and G.jokers.cards) then
-				if #G.jokers.cards ~= card.ability.extra.handsize and #G.jokers.cards <= 1000 then
-					G.hand:change_size(math.floor(math.min(1000, (#G.jokers.cards - card.ability.extra.handsize) * card.ability.extra.h_mod)))
-					card.ability.extra.handsize = #G.jokers.cards
-				end
+			if not (card.added_to_deck and card.area == G.jokers and G.hand and G.jokers.cards) then
+				return
+			end
+			local imm = dk_ledger(card)
+			local cap = card.ability.extra.max or 7
+			local target = math.floor(math.min(cap, #G.jokers.cards * card.ability.extra.h_mod))
+			if target ~= imm.applied then
+				G.hand:change_size(target - imm.applied)
+				imm.applied = target
 			end
 		end,
 		atlas = "marioatlas",
@@ -488,15 +507,15 @@ SMODS.Joker({
 				end
 				table.sort(modified_cards)
 				for i = 1, #modified_cards do
-					local _card = modified_cards[i]
-					MMJ.multiply_card(G.jokers.cards[_card], 2)
+					local target = G.jokers.cards[modified_cards[i]]
+					MMJ.multiply_card(target, 2)
 					G.E_MANAGER:add_event(Event({
-							func = function()
-								G.jokers.cards[_card]:juice_up(0.8, 0.5)
-								card_eval_status_text(G.jokers.cards[_card], 'extra', nil, nil, nil, {message = "Increased", colour = G.C.DARK_EDITION});
-								return true
-							end,
-						}))
+						func = function()
+							target:juice_up(0.8, 0.5)
+							card_eval_status_text(target, "extra", nil, nil, nil, { message = "Increased", colour = G.C.DARK_EDITION })
+							return true
+						end,
+					}))
 				end
 				
 				
@@ -527,7 +546,8 @@ SMODS.Joker({
 	calculate = function(self, card, context)
 		if context.end_of_round and not context.individual and not context.repetition
 			and not context.blueprint
-			and #G.consumeables.cards < G.consumeables.config.card_limit then
+			and #G.consumeables.cards + G.GAME.consumeable_buffer < G.consumeables.config.card_limit then
+			G.GAME.consumeable_buffer = G.GAME.consumeable_buffer + 1
 			G.E_MANAGER:add_event(Event({
 				trigger = "after",
 				delay = 0.4,
@@ -535,6 +555,7 @@ SMODS.Joker({
 					local luma = create_card("Luma", G.consumeables, nil, nil, nil, nil, nil, "rosalina")
 					luma:add_to_deck()
 					G.consumeables:emplace(luma)
+					G.GAME.consumeable_buffer = 0
 					card_eval_status_text(card, "extra", nil, nil, nil, {
 						message = "+1 Luma",
 						colour = G.C.SECONDARY_SET.Luma,
@@ -616,7 +637,7 @@ SMODS.Joker({
 	order = 87,
 	blueprint_compat = true,
 	calculate = function(self, card, context)
-		if context.post_trigger then
+		if context.post_trigger and MMJ.real_trigger(context) then
 			for _, v in ipairs(G.jokers.cards) do
 				if v.set_cost then
 					v.ability.extra_value = (v.ability.extra_value or 0) + card.ability.extra.money
@@ -689,19 +710,33 @@ SMODS.Joker({
 	atlas = "marioatlas",
 })
 
+local XMULT_FLOOR = 1e-9
+
+-- Saves from before the ledger moved into `immutable` still carry extra.jkr_slots.
+local function jr_ledger(card)
+	local imm = card.ability.immutable
+	if not imm then
+		imm = { jkr_slots = card.ability.extra.jkr_slots or 0 }
+		card.ability.immutable = imm
+		card.ability.extra.jkr_slots = nil
+	end
+	return imm
+end
+
 SMODS.Joker({
 	name = "mmj-BowserJr",
 	key = "bowserjr",
 	pos = { x = 2, y = 2 },
 	soul_pos = { x = 3, y = 2 },
-	config = { extra = { xmult = 0.25, odds = 20, jkr_slots = 0 } },
+	config = { extra = { xmult = 0.25, odds = 20, max = 5 }, immutable = { jkr_slots = 0 } },
 	loc_vars = function(self, info_queue, card)
 		return {
 			vars = {
 				card.ability.extra.xmult,
 				"" .. (G.GAME and G.GAME.probabilities.normal or 1),
 				card.ability.extra.odds,
-				card.ability.extra.jkr_slots,
+				jr_ledger(card).jkr_slots,
+				card.ability.extra.max or 5,
 			},
 		}
 	end,
@@ -717,7 +752,7 @@ SMODS.Joker({
 		card.mmj_jr_gone = nil
 		MMJ.jr_signature_cache = nil
 		if G.jokers then
-			G.jokers.config.card_limit = G.jokers.config.card_limit + card.ability.extra.jkr_slots
+			G.jokers.config.card_limit = G.jokers.config.card_limit + jr_ledger(card).jkr_slots
 		end
 	end,
 
@@ -726,7 +761,7 @@ SMODS.Joker({
 			return
 		end
 		if G.jokers then
-			G.jokers.config.card_limit = G.jokers.config.card_limit - card.ability.extra.jkr_slots
+			G.jokers.config.card_limit = G.jokers.config.card_limit - jr_ledger(card).jkr_slots
 		end
 		card.mmj_jr_gone = true
 		MMJ.jr_signature_cache = nil
@@ -745,23 +780,21 @@ SMODS.Joker({
 	end,
 
 	calculate = function(self, card, context)
-		if context.debuff_card then
-			if context.debuff_card.mmj_jr_debuff then
-				return { debuff = true }
-			end
-			return
-		end
-
 		if context.end_of_round and not context.individual and not context.repetition and not context.blueprint then
+			local room = (card.ability.extra.max or 5) - jr_ledger(card).jkr_slots
 			local gained = 0
 			for _, v in ipairs(G.jokers.cards) do
+				if gained >= room then
+					break
+				end
 				if MMJ.jr_is_debuffed(v)
 					and pseudorandom("bowserjr") < G.GAME.probabilities.normal / card.ability.extra.odds then
 					gained = gained + 1
 				end
 			end
 			if gained > 0 then
-				card.ability.extra.jkr_slots = card.ability.extra.jkr_slots + gained
+				local ledger = jr_ledger(card)
+				ledger.jkr_slots = ledger.jkr_slots + gained
 				G.jokers.config.card_limit = G.jokers.config.card_limit + gained
 				return {
 					message = localize("k_upgrade_ex"),
@@ -787,8 +820,21 @@ SMODS.Joker({
 						end
 					end
 				end
+				-- Steamodded applies Xmult as mult + mult * (x - 1), which cancels to noise
+				-- once x is this small, so below the floor Mult is zeroed outright. A
+				-- non-positive xmult can only come from another mod rescaling it.
+				local x = MMJ.big(card.ability.extra.xmult)
+				if x <= MMJ.big(0) or x ^ debuffed < MMJ.big(XMULT_FLOOR) then
+					return {
+						message = "X0 Mult",
+						colour = G.C.RED,
+						card = card,
+						func = MMJ.zero_mult,
+					}
+				end
+				local factor = x ^ debuffed
 				return {
-					xmult = MMJ.lb(MMJ.big(card.ability.extra.xmult) ^ debuffed),
+					xmult = MMJ.lb(factor),
 					card = card,
 				}
 			end

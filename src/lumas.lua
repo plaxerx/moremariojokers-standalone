@@ -34,6 +34,9 @@ SMODS.UndiscoveredSprite {
 }
 
 local function least_played_hand()
+	if not (G.GAME and G.GAME.hands and G.handlist) then
+		return "High Card", 0
+	end
 	local hand, played = "High Card", nil
 	for _, v in ipairs(G.handlist) do
 		if G.GAME.hands[v].visible and G.GAME.hands[v].played > 0 then
@@ -52,8 +55,8 @@ MMJ.Luma({
 	atlas = "luma",
 	config = { extra = { max_gain = 100 } },
 	loc_vars = function(self, info_queue, center)
-		local hand = least_played_hand()
-		return { vars = { hand, center.ability.extra.max_gain } }
+		local hand, played = least_played_hand()
+		return { vars = { localize(hand, "poker_hands"), center.ability.extra.max_gain, math.max(played, 1) } }
 	end,
 	use = function(self, card, area, copier)
 		local _, played = least_played_hand()
